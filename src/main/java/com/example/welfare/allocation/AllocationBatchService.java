@@ -5,6 +5,9 @@ import java.util.List;
 import com.example.welfare.common.NotFoundException;
 import com.example.welfare.employer.EmployerService;
 import com.example.welfare.rollout.RolloutService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -19,6 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Service
 public class AllocationBatchService {
+
+    private static final Logger log = LoggerFactory.getLogger(AllocationBatchService.class);
 
     private final AllocationBatchRepository repository;
     private final AllocationJobLauncher processor;
@@ -37,6 +42,17 @@ public class AllocationBatchService {
     }
 
     public BatchSummary submit(AllocationBatchRequest request) {
+        try (var ignored = MDC.putCloseable("batchId", request.batchId())) {
+            log.info("Allocation batch submitted: {} lines for employer {}", request.lines().size(),
+                    request.employerId());
+            BatchSummary summary = submitInContext(request);
+            log.info("Allocation batch finished: status={}, applied={}, rejected={}", summary.status(),
+                    summary.applied(), summary.rejected());
+            return summary;
+        }
+    }
+
+    private BatchSummary submitInContext(AllocationBatchRequest request) {
         employers.requireActive(request.employerId());
         transactions.executeWithoutResult(status -> {
             // The rule plan (live or rollout candidate, plus any shadow candidate) is fixed when the batch is

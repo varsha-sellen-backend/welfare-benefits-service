@@ -2,6 +2,7 @@ package com.example.welfare.allocation;
 
 import java.util.stream.Collectors;
 
+import com.example.welfare.observability.WelfareMetrics;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
@@ -21,13 +22,15 @@ class AllocationJobLauncher {
     private final Job allocationJob;
     private final AllocationBatchRepository repository;
     private final TransactionTemplate transactions;
+    private final WelfareMetrics metrics;
 
     AllocationJobLauncher(JobLauncher launcher, Job allocationJob, AllocationBatchRepository repository,
-                          TransactionTemplate transactions) {
+                          TransactionTemplate transactions, WelfareMetrics metrics) {
         this.launcher = launcher;
         this.allocationJob = allocationJob;
         this.repository = repository;
         this.transactions = transactions;
+        this.metrics = metrics;
     }
 
     void process(String batchId) {
@@ -39,6 +42,7 @@ class AllocationJobLauncher {
                         .map(NestedExceptionUtils::getMostSpecificCause)
                         .map(e -> e.getClass().getSimpleName() + ": " + e.getMessage())
                         .collect(Collectors.joining("; "));
+                metrics.batchFinished("failed");
                 throw new BatchProcessingException(batchId, execution.getStatus().name(), causes);
             }
         } catch (JobInstanceAlreadyCompleteException e) {
@@ -55,5 +59,6 @@ class AllocationJobLauncher {
                 repository.markCompleted(batchId);
             }
         });
+        metrics.batchFinished("completed");
     }
 }

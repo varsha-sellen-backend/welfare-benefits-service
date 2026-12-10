@@ -3,6 +3,7 @@ package com.example.welfare.common;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
+import com.example.welfare.observability.WelfareMetrics;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
@@ -18,9 +19,11 @@ public class OptimisticRetry {
     static final int MAX_ATTEMPTS = 25;
 
     private final TransactionTemplate transactions;
+    private final WelfareMetrics metrics;
 
-    public OptimisticRetry(TransactionTemplate transactions) {
+    public OptimisticRetry(TransactionTemplate transactions, WelfareMetrics metrics) {
         this.transactions = transactions;
+        this.metrics = metrics;
     }
 
     public <T> T inTransaction(Supplier<T> work) {
@@ -31,6 +34,7 @@ public class OptimisticRetry {
                 if (attempt >= MAX_ATTEMPTS) {
                     throw new ConcurrentUpdateException("Gave up after " + attempt + " concurrent update conflicts", e);
                 }
+                metrics.optimisticRetry();
                 backOff(attempt);
             }
         }

@@ -7,6 +7,7 @@ import java.util.Map;
 import com.example.welfare.employee.EnrolmentService;
 import com.example.welfare.ledger.LedgerService;
 import com.example.welfare.ledger.PostResult;
+import com.example.welfare.observability.WelfareMetrics;
 import com.example.welfare.outbox.OutboxWriter;
 import com.example.welfare.rollout.RolloutService;
 import com.example.welfare.rules.BenefitRule;
@@ -26,11 +27,12 @@ class AllocationLineHandler {
     private final RolloutService rollouts;
     private final EnrolmentService enrolment;
     private final OutboxWriter outbox;
+    private final WelfareMetrics metrics;
     private final Clock clock;
 
     AllocationLineHandler(LedgerService ledger, AllocationBatchRepository repository, BenefitUsageRepository usage,
                           BenefitRuleService rules, RolloutService rollouts, EnrolmentService enrolment,
-                          OutboxWriter outbox, Clock clock) {
+                          OutboxWriter outbox, WelfareMetrics metrics, Clock clock) {
         this.ledger = ledger;
         this.repository = repository;
         this.usage = usage;
@@ -38,6 +40,7 @@ class AllocationLineHandler {
         this.rollouts = rollouts;
         this.enrolment = enrolment;
         this.outbox = outbox;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -81,13 +84,18 @@ class AllocationLineHandler {
                         "amountMinor", line.amountMinor(),
                         "currency", "EUR",
                         "ruleVersion", line.ruleVersion()));
+                metrics.lineApplied();
             }
-            case ALREADY_APPLIED -> repository.markLine(line.batchId(), line.lineNo(), LineStatus.APPLIED, null);
+            case ALREADY_APPLIED -> {
+                repository.markLine(line.batchId(), line.lineNo(), LineStatus.APPLIED, null);
+                metrics.lineApplied();
+            }
             case INSUFFICIENT_FUNDS -> reject(line, ReasonCode.INSUFFICIENT_FUNDS);
         }
     }
 
     private void reject(AllocationBatchRepository.PendingLine line, ReasonCode reason) {
         repository.markLine(line.batchId(), line.lineNo(), LineStatus.REJECTED, reason);
+        metrics.lineRejected(reason.name());
     }
 }

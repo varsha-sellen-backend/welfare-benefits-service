@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
+import com.example.welfare.observability.ChunkTimingListener;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -44,12 +45,14 @@ public class AllocationJobConfig {
     Step allocationStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
                         JdbcPagingItemReader<AllocationBatchRepository.PendingLine> pendingLineReader,
                         ItemWriter<AllocationBatchRepository.PendingLine> allocationWriter,
+                        ChunkTimingListener chunkTimingListener,
                         @Value("${welfare.allocation.chunk-size:500}") int chunkSize) {
         return new StepBuilder("allocationStep", jobRepository)
                 .<AllocationBatchRepository.PendingLine, AllocationBatchRepository.PendingLine>chunk(chunkSize,
                         transactionManager)
                 .reader(pendingLineReader)
                 .writer(allocationWriter)
+                .listener(chunkTimingListener)
                 .faultTolerant()
                 .retry(OptimisticLockingFailureException.class)
                 .retryLimit(3)

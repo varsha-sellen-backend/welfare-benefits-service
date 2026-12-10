@@ -25,3 +25,21 @@ spring:
 welfare:
   allocation:
     chunk-size: 500
+  outbox:
+    max-lag: PT5M             # health turns DOWN if the oldest unpublished event is older than this
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, prometheus
+  endpoint:
+    health:
+      show-details: always    # simulation project; restrict in a real deployment
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    # every line carries the allocation batch it belongs to (empty outside a batch)
+    level: "%5p [batchId=%X{batchId:-}]"
