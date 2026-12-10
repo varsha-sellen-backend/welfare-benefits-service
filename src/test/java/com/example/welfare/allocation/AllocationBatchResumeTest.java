@@ -85,7 +85,7 @@ class AllocationBatchResumeTest {
         List<UUID> employees = new ArrayList<>();
         List<AllocationLine> lines = new ArrayList<>();
         for (long amount : amounts) {
-            UUID employee = UUID.randomUUID();
+            UUID employee = testData.employeeOf(employer);
             employees.add(employee);
             lines.add(new AllocationLine(employee, BenefitCategory.MEAL, amount));
         }

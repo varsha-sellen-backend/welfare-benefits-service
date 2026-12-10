@@ -91,8 +91,8 @@ class RolloutIntegrationTest {
     void shadowModeAppliesTheLiveRuleAndReportsWhereTheCandidateDiffers() {
         Rollout rollout = rollouts.start(new RolloutService.NewRollout(candidateVersion, 100, RolloutMode.SHADOW));
         UUID employer = fundedEmployer();
-        UUID alice = UUID.randomUUID();
-        UUID bob = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
+        UUID bob = testData.employeeOf(employer);
 
         BatchSummary summary = batches.submit(new AllocationBatchRequest("batch-" + UUID.randomUUID(), employer, List.of(
                 new AllocationLine(alice, BenefitCategory.MEAL, 50_00),   // live allows, candidate rejects
@@ -137,7 +137,7 @@ class RolloutIntegrationTest {
     private BatchSummary mealBatch(UUID employer, long amount) {
         ledger.fundEmployer(employer, 1_000_00, "fund-" + employer);
         return batches.submit(new AllocationBatchRequest("batch-" + UUID.randomUUID(), employer,
-                List.of(new AllocationLine(UUID.randomUUID(), BenefitCategory.MEAL, amount))));
+                List.of(new AllocationLine(testData.employeeOf(employer), BenefitCategory.MEAL, amount))));
     }
 
     private UUID fundedEmployer() {

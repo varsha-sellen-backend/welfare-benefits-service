@@ -3,6 +3,7 @@ package com.example.welfare.allocation;
 import java.time.Clock;
 import java.time.Year;
 
+import com.example.welfare.employee.EnrolmentService;
 import com.example.welfare.ledger.LedgerService;
 import com.example.welfare.ledger.PostResult;
 import com.example.welfare.rollout.RolloutService;
@@ -21,15 +22,18 @@ class AllocationLineHandler {
     private final BenefitUsageRepository usage;
     private final BenefitRuleService rules;
     private final RolloutService rollouts;
+    private final EnrolmentService enrolment;
     private final Clock clock;
 
     AllocationLineHandler(LedgerService ledger, AllocationBatchRepository repository, BenefitUsageRepository usage,
-                          BenefitRuleService rules, RolloutService rollouts, Clock clock) {
+                          BenefitRuleService rules, RolloutService rollouts, EnrolmentService enrolment,
+                          Clock clock) {
         this.ledger = ledger;
         this.repository = repository;
         this.usage = usage;
         this.rules = rules;
         this.rollouts = rollouts;
+        this.enrolment = enrolment;
         this.clock = clock;
     }
 
@@ -39,6 +43,10 @@ class AllocationLineHandler {
     }
 
     void apply(AllocationBatchRepository.PendingLine line) {
+        if (!enrolment.isEnrolled(line.employerId(), line.employeeId())) {
+            reject(line, ReasonCode.EMPLOYEE_NOT_ENROLLED);
+            return;
+        }
         int year = Year.now(clock).getValue();
         BenefitRule rule = rules.rule(line.ruleVersion());
         Usage current = usage.lockAndRead(line.employeeId(), year, line.category());

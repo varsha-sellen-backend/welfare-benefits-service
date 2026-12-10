@@ -62,7 +62,7 @@ class BenefitRulesIntegrationTest {
 
     @Test
     void lineOverTheYearlyCapIsRejectedWithAReasonCode() {
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         BatchSummary summary = submit(
                 new AllocationLine(alice, BenefitCategory.MEAL, 300_00),
                 new AllocationLine(alice, BenefitCategory.TRANSPORT, 150_00),
@@ -76,7 +76,7 @@ class BenefitRulesIntegrationTest {
 
     @Test
     void lineOverTheCategoryCapIsRejectedWithAReasonCode() {
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         BatchSummary summary = submit(
                 new AllocationLine(alice, BenefitCategory.MEAL, 300_00),
                 new AllocationLine(alice, BenefitCategory.MEAL, 150_00));
@@ -87,7 +87,7 @@ class BenefitRulesIntegrationTest {
 
     @Test
     void capsAccumulateAcrossBatches() {
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         submit(new AllocationLine(alice, BenefitCategory.MEAL, 400_00));
 
         BatchSummary second = submit(new AllocationLine(alice, BenefitCategory.MEAL, 1));
@@ -97,7 +97,7 @@ class BenefitRulesIntegrationTest {
 
     @Test
     void aRejectedLineDoesNotUseUpTheCap() {
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         BatchSummary summary = submit(
                 new AllocationLine(alice, BenefitCategory.MEAL, 450_00),
                 new AllocationLine(alice, BenefitCategory.MEAL, 400_00));
@@ -108,8 +108,8 @@ class BenefitRulesIntegrationTest {
 
     @Test
     void capsArePerEmployee() {
-        UUID alice = UUID.randomUUID();
-        UUID bob = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
+        UUID bob = testData.employeeOf(employer);
         BatchSummary summary = submit(
                 new AllocationLine(alice, BenefitCategory.MEAL, 400_00),
                 new AllocationLine(bob, BenefitCategory.MEAL, 400_00));

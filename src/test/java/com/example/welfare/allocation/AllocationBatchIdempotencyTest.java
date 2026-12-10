@@ -37,8 +37,8 @@ class AllocationBatchIdempotencyTest {
     @Test
     void submittedBatchCreditsEveryWallet() {
         UUID employer = fundedEmployer(1_000_00);
-        UUID alice = UUID.randomUUID();
-        UUID bob = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
+        UUID bob = testData.employeeOf(employer);
 
         BatchSummary summary = batches.submit(new AllocationBatchRequest("batch-" + UUID.randomUUID(), employer, List.of(
                 new AllocationLine(alice, BenefitCategory.MEAL, 100_00),
@@ -55,7 +55,7 @@ class AllocationBatchIdempotencyTest {
     @Test
     void resubmittingTheSameBatchIdNeverAppliesTwice() {
         UUID employer = fundedEmployer(1_000_00);
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         String batchId = "batch-" + UUID.randomUUID();
         var request = new AllocationBatchRequest(batchId, employer,
                 List.of(new AllocationLine(alice, BenefitCategory.MEAL, 100_00)));
@@ -72,7 +72,7 @@ class AllocationBatchIdempotencyTest {
     @Test
     void resubmittingOverHttpReturnsTheOriginalResult() {
         UUID employer = fundedEmployer(1_000_00);
-        UUID alice = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
         String batchId = "batch-" + UUID.randomUUID();
         var body = new AllocationBatchController.SubmitBatch(batchId,
                 List.of(new AllocationLine(alice, BenefitCategory.MEAL, 40_00)));
@@ -102,8 +102,8 @@ class AllocationBatchIdempotencyTest {
     @Test
     void lineThatWouldOverdrawFundingIsRejectedAndTheRestApplied() {
         UUID employer = fundedEmployer(100_00);
-        UUID alice = UUID.randomUUID();
-        UUID bob = UUID.randomUUID();
+        UUID alice = testData.employeeOf(employer);
+        UUID bob = testData.employeeOf(employer);
 
         BatchSummary summary = batches.submit(new AllocationBatchRequest("batch-" + UUID.randomUUID(), employer, List.of(
                 new AllocationLine(alice, BenefitCategory.MEAL, 80_00),

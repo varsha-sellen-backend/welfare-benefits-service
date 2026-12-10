@@ -3,6 +3,7 @@ package com.example.welfare;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.example.welfare.employee.EnrolmentService;
 import com.example.welfare.employer.EmployerService;
 import com.example.welfare.employer.EmployerVerificationJob;
 import com.example.welfare.ledger.LedgerService;
@@ -15,11 +16,43 @@ public class TestData {
     private final EmployerService employers;
     private final EmployerVerificationJob verification;
     private final LedgerService ledger;
+    private final EnrolmentService enrolment;
 
-    public TestData(EmployerService employers, EmployerVerificationJob verification, LedgerService ledger) {
+    public TestData(EmployerService employers, EmployerVerificationJob verification, LedgerService ledger,
+                    EnrolmentService enrolment) {
         this.employers = employers;
         this.verification = verification;
         this.ledger = ledger;
+        this.enrolment = enrolment;
+    }
+
+    /** A registered employer that has not been verified yet. */
+    public UUID pendingEmployer() {
+        return employers.register("Pending Employer S.r.l.", randomItalianVat()).id();
+    }
+
+    /** Enrols a new employee with the employer and returns the employee id. */
+    public UUID employeeOf(UUID employerId) {
+        return enrolment.enrolOne(employerId, new EnrolmentService.EmployeeRow(
+                "T-" + UUID.randomUUID(), randomFiscalCode(), "Test", "Employee", "test@example.com"));
+    }
+
+    /** A random string in the Italian fiscal code format (the check character is not computed). */
+    public static String randomFiscalCode() {
+        var random = ThreadLocalRandom.current();
+        String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        String months = "ABCDEHLMPRST";
+        StringBuilder code = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            code.append(letters.charAt(random.nextInt(26)));
+        }
+        code.append(String.format("%02d", random.nextInt(100)));
+        code.append(months.charAt(random.nextInt(months.length())));
+        code.append(String.format("%02d", 1 + random.nextInt(71)));
+        code.append(letters.charAt(random.nextInt(26)));
+        code.append(String.format("%03d", random.nextInt(1000)));
+        code.append(letters.charAt(random.nextInt(26)));
+        return code.toString();
     }
 
     /** A registered, verified (ACTIVE) employer. */
