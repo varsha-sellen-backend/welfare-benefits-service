@@ -1,0 +1,1 @@
+-- baseline schema; tables arrive with each criterion

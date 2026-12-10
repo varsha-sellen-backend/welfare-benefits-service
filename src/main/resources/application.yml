@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: welfare-benefits-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/welfare
+    username: welfare
+    password: welfare
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
