@@ -11,7 +11,8 @@ import org.springframework.context.annotation.Import;
 /** Marks a full Spring Boot integration test backed by Testcontainers. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "welfare.scheduling.enabled=false") // tests call scheduled jobs directly
 @Import({TestcontainersConfiguration.class, TestData.class})
 public @interface IntegrationTest {
 }

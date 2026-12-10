@@ -3,6 +3,8 @@ package com.example.welfare.common;
 import java.net.URI;
 
 import com.example.welfare.allocation.BatchConflictException;
+import com.example.welfare.allocation.BatchInProgressException;
+import com.example.welfare.allocation.BatchProcessingException;
 import com.example.welfare.employer.DuplicateVatNumberException;
 import com.example.welfare.employer.EmployerNotActiveException;
 import com.example.welfare.employer.InvalidVatNumberException;
@@ -41,6 +43,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BatchConflictException.class)
     ProblemDetail batchConflict(BatchConflictException e) {
         return problem(HttpStatus.CONFLICT, "batch-conflict", "Batch conflict", e.getMessage());
+    }
+
+    @ExceptionHandler(BatchInProgressException.class)
+    ProblemDetail batchInProgress(BatchInProgressException e) {
+        return problem(HttpStatus.CONFLICT, "batch-in-progress", "Batch in progress", e.getMessage());
+    }
+
+    @ExceptionHandler(BatchProcessingException.class)
+    ProblemDetail batchStopped(BatchProcessingException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "batch-interrupted",
+                "Batch interrupted; resubmit the same batch to resume", e.getMessage());
     }
 
     @ExceptionHandler(RolloutConflictException.class)

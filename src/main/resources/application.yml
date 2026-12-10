@@ -7,6 +7,15 @@ spring:
     password: welfare
   flyway:
     enabled: true
+  batch:
+    job:
+      enabled: false          # jobs are launched per allocation batch, never at startup
+    jdbc:
+      initialize-schema: always
   mvc:
     problemdetails:
       enabled: true
+
+welfare:
+  allocation:
+    chunk-size: 500

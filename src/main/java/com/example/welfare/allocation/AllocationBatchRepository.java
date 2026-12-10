@@ -1,12 +1,13 @@
 package com.example.welfare.allocation;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.example.welfare.rollout.RulePlan;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -22,9 +23,11 @@ class AllocationBatchRepository {
     }
 
     private final JdbcClient jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    AllocationBatchRepository(JdbcClient jdbc) {
+    AllocationBatchRepository(JdbcClient jdbc, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
     }
 
     /** Returns false if a batch with this id already exists. */
@@ -46,18 +49,20 @@ class AllocationBatchRepository {
         if (inserted == 0) {
             return false;
         }
-        int lineNo = 1;
-        for (AllocationLine line : request.lines()) {
-            jdbc.sql("""
-                            insert into allocation_lines (batch_id, line_no, employee_id, category, amount_minor, status)
-                            values (:batch, :line, :employee, :category, :amount, 'PENDING')""")
-                    .param("batch", request.batchId())
-                    .param("line", lineNo++)
-                    .param("employee", line.employeeId())
-                    .param("category", line.category().name())
-                    .param("amount", line.amountMinor())
-                    .update();
+        List<AllocationLine> lines = request.lines();
+        SqlParameterSource[] rows = new SqlParameterSource[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            AllocationLine line = lines.get(i);
+            rows[i] = new MapSqlParameterSource()
+                    .addValue("batch", request.batchId())
+                    .addValue("line", i + 1)
+                    .addValue("employee", line.employeeId())
+                    .addValue("category", line.category().name())
+                    .addValue("amount", line.amountMinor());
         }
+        namedJdbc.batchUpdate("""
+                insert into allocation_lines (batch_id, line_no, employee_id, category, amount_minor, status)
+                values (:batch, :line, :employee, :category, :amount, 'PENDING')""", rows);
         return true;
     }
 
@@ -67,21 +72,6 @@ class AllocationBatchRepository {
                 .query((rs, n) -> new BatchRow(rs.getString("batch_id"), rs.getObject("employer_id", UUID.class),
                         rs.getString("content_hash"), BatchStatus.valueOf(rs.getString("status"))))
                 .optional();
-    }
-
-    /** Locks the next pending lines so two workers never process the same line at the same time. */
-    List<PendingLine> lockPendingLines(String batchId, int limit) {
-        return jdbc.sql("""
-                        select l.batch_id, b.employer_id, b.rule_version, b.shadow_rollout_id, b.shadow_version, l.line_no, l.employee_id, l.category, l.amount_minor
-                        from allocation_lines l join allocation_batches b on b.batch_id = l.batch_id
-                        where l.batch_id = :batch and l.status = 'PENDING'
-                        order by l.line_no
-                        limit :limit
-                        for update of l skip locked""")
-                .param("batch", batchId)
-                .param("limit", limit)
-                .query(AllocationBatchRepository::pendingLine)
-                .list();
     }
 
     void markLine(String batchId, int lineNo, LineStatus status, ReasonCode reason) {
@@ -121,13 +111,5 @@ class AllocationBatchRepository {
                         LineStatus.valueOf(rs.getString("status")),
                         rs.getString("reason_code") == null ? null : ReasonCode.valueOf(rs.getString("reason_code"))))
                 .list();
-    }
-
-    private static PendingLine pendingLine(ResultSet rs, int n) throws SQLException {
-        return new PendingLine(rs.getString("batch_id"), rs.getObject("employer_id", UUID.class),
-                rs.getInt("rule_version"), (Integer) rs.getObject("shadow_rollout_id"),
-                (Integer) rs.getObject("shadow_version"), rs.getInt("line_no"),
-                rs.getObject("employee_id", UUID.class), BenefitCategory.valueOf(rs.getString("category")),
-                rs.getLong("amount_minor"));
     }
 }

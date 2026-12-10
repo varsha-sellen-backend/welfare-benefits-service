@@ -37,6 +37,32 @@ public class TestData {
                 "T-" + UUID.randomUUID(), randomFiscalCode(), "Test", "Employee", "test@example.com"));
     }
 
+    /** Enrols {@code count} employees through the bulk enrolment service and returns their ids in order. */
+    public java.util.List<UUID> employeesOf(UUID employerId, int count) {
+        java.util.List<UUID> ids = new java.util.ArrayList<>(count);
+        for (int start = 0; start < count; start += EnrolmentService.MAX_ROWS) {
+            java.util.List<EnrolmentService.EmployeeRow> rows = new java.util.ArrayList<>();
+            for (int i = start; i < Math.min(count, start + EnrolmentService.MAX_ROWS); i++) {
+                rows.add(new EnrolmentService.EmployeeRow("T-" + i, uniqueFiscalCode(i), "Test", "Employee" + i,
+                        "e" + i + "@example.com"));
+            }
+            enrolment.enrol(employerId, rows).rows().forEach(r -> ids.add(r.employeeId()));
+        }
+        return ids;
+    }
+
+    /** A fiscal code that is unique for each index (format-valid, check character not computed). */
+    private static String uniqueFiscalCode(int index) {
+        String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        StringBuilder prefix = new StringBuilder();
+        int n = index;
+        for (int i = 0; i < 6; i++) {
+            prefix.append(letters.charAt(n % 26));
+            n /= 26;
+        }
+        return prefix + "80A01H501Z";
+    }
+
     /** A random string in the Italian fiscal code format (the check character is not computed). */
     public static String randomFiscalCode() {
         var random = ThreadLocalRandom.current();

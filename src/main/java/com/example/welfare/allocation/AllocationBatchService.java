@@ -21,12 +21,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AllocationBatchService {
 
     private final AllocationBatchRepository repository;
-    private final AllocationBatchProcessor processor;
+    private final AllocationJobLauncher processor;
     private final TransactionTemplate transactions;
     private final RolloutService rollouts;
     private final EmployerService employers;
 
-    public AllocationBatchService(AllocationBatchRepository repository, AllocationBatchProcessor processor,
+    public AllocationBatchService(AllocationBatchRepository repository, AllocationJobLauncher processor,
                                   TransactionTemplate transactions, RolloutService rollouts,
                                   EmployerService employers) {
         this.repository = repository;
