@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.welfare.IntegrationTest;
+import com.example.welfare.TestData;
 import com.example.welfare.ledger.AccountType;
 import com.example.welfare.ledger.LedgerService;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class AllocationBatchResumeTest {
 
     @Autowired
     AllocationBatchService batches;
+
+    @Autowired
+    TestData testData;
 
     @Test
     void batchInterruptedHalfwayResumesToTheSameFinalResultAsAnUninterruptedRun() {
@@ -75,7 +79,7 @@ class AllocationBatchResumeTest {
     }
 
     private Run newRun(List<Long> amounts) {
-        UUID employer = UUID.randomUUID();
+        UUID employer = testData.activeEmployer();
         // enough for most lines but not all, so the run also contains rejections
         ledger.fundEmployer(employer, 500_00, "fund-" + employer);
         List<UUID> employees = new ArrayList<>();

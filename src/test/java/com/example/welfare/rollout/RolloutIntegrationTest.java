@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import com.example.welfare.IntegrationTest;
+import com.example.welfare.TestData;
 import com.example.welfare.allocation.AllocationBatchRequest;
 import com.example.welfare.allocation.AllocationBatchService;
 import com.example.welfare.allocation.AllocationLine;
@@ -42,6 +43,9 @@ class RolloutIntegrationTest {
 
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    TestData testData;
 
     int candidateVersion;
 
@@ -137,12 +141,11 @@ class RolloutIntegrationTest {
     }
 
     private UUID fundedEmployer() {
-        UUID employer = UUID.randomUUID();
-        ledger.fundEmployer(employer, 1_000_00, "fund-" + employer);
-        return employer;
+        return testData.fundedEmployer(1_000_00);
     }
 
-    private static UUID employerWhere(Predicate<UUID> condition) {
-        return Stream.generate(UUID::randomUUID).filter(condition).findFirst().orElseThrow();
+    /** Registers employers until one lands on the wanted side of the bucket boundary. */
+    private UUID employerWhere(Predicate<UUID> condition) {
+        return Stream.generate(testData::activeEmployer).filter(condition).findFirst().orElseThrow();
     }
 }

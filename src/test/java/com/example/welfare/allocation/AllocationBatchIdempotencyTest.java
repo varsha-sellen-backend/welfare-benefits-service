@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.example.welfare.IntegrationTest;
+import com.example.welfare.TestData;
 import com.example.welfare.ledger.AccountType;
 import com.example.welfare.ledger.LedgerService;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ class AllocationBatchIdempotencyTest {
 
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    TestData testData;
 
     @Test
     void submittedBatchCreditsEveryWallet() {
@@ -113,8 +117,6 @@ class AllocationBatchIdempotencyTest {
     }
 
     private UUID fundedEmployer(long amountMinor) {
-        UUID employer = UUID.randomUUID();
-        ledger.fundEmployer(employer, amountMinor, "fund-" + employer);
-        return employer;
+        return testData.fundedEmployer(amountMinor);
     }
 }

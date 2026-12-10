@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.example.welfare.IntegrationTest;
+import com.example.welfare.TestData;
 import com.example.welfare.allocation.AllocationBatchRequest;
 import com.example.welfare.allocation.AllocationBatchService;
 import com.example.welfare.allocation.AllocationLine;
@@ -39,6 +40,9 @@ class BenefitRulesIntegrationTest {
     @Autowired
     TestRestTemplate http;
 
+    @Autowired
+    TestData testData;
+
     int previousLiveVersion;
     UUID employer;
 
@@ -48,8 +52,7 @@ class BenefitRulesIntegrationTest {
         int version = rules.create(new BenefitRuleService.NewRule(500_00,
                 Map.of(BenefitCategory.MEAL, 400_00L))).version();
         rules.activate(version);
-        employer = UUID.randomUUID();
-        ledger.fundEmployer(employer, 10_000_00, "fund-" + employer);
+        employer = testData.fundedEmployer(10_000_00);
     }
 
     @AfterEach

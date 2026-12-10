@@ -3,6 +3,7 @@ package com.example.welfare.allocation;
 import java.util.List;
 
 import com.example.welfare.common.NotFoundException;
+import com.example.welfare.employer.EmployerService;
 import com.example.welfare.rollout.RolloutService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,16 +24,20 @@ public class AllocationBatchService {
     private final AllocationBatchProcessor processor;
     private final TransactionTemplate transactions;
     private final RolloutService rollouts;
+    private final EmployerService employers;
 
     public AllocationBatchService(AllocationBatchRepository repository, AllocationBatchProcessor processor,
-                                  TransactionTemplate transactions, RolloutService rollouts) {
+                                  TransactionTemplate transactions, RolloutService rollouts,
+                                  EmployerService employers) {
         this.repository = repository;
         this.processor = processor;
         this.transactions = transactions;
         this.rollouts = rollouts;
+        this.employers = employers;
     }
 
     public BatchSummary submit(AllocationBatchRequest request) {
+        employers.requireActive(request.employerId());
         transactions.executeWithoutResult(status -> {
             // The rule plan (live or rollout candidate, plus any shadow candidate) is fixed when the batch is
             // stored, so a resumed batch is judged by the same rules even if the rollout changed meanwhile.
