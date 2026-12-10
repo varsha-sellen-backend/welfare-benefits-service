@@ -86,6 +86,11 @@ public class EnrolmentService {
     }
 
     @Transactional(readOnly = true)
+    public boolean exists(UUID employeeId) {
+        return repository.exists(employeeId);
+    }
+
+    @Transactional(readOnly = true)
     public boolean isEnrolled(UUID employerId, UUID employeeId) {
         return repository.isEnrolled(employerId, employeeId);
     }

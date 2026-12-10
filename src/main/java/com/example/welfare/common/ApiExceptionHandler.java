@@ -9,6 +9,7 @@ import com.example.welfare.employer.DuplicateVatNumberException;
 import com.example.welfare.employer.EmployerNotActiveException;
 import com.example.welfare.employer.InvalidVatNumberException;
 import com.example.welfare.rollout.RolloutConflictException;
+import com.example.welfare.spending.InvalidSpendStateException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +60,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RolloutConflictException.class)
     ProblemDetail rolloutConflict(RolloutConflictException e) {
         return problem(HttpStatus.CONFLICT, "rollout-conflict", "Rollout conflict", e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSpendStateException.class)
+    ProblemDetail invalidSpend(InvalidSpendStateException e) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "invalid-spend-state", "Spend operation not allowed", e.getMessage());
+    }
+
+    @ExceptionHandler(ConcurrentUpdateException.class)
+    ProblemDetail concurrentUpdate(ConcurrentUpdateException e) {
+        return problem(HttpStatus.CONFLICT, "concurrent-update", "Too many concurrent updates; retry", e.getMessage());
     }
 
     @ExceptionHandler(NotFoundException.class)

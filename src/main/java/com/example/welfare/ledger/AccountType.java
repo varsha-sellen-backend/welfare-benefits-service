@@ -10,7 +10,10 @@ package com.example.welfare.ledger;
 public enum AccountType {
     EMPLOYER_CONTRIBUTION(true),
     EMPLOYER_FUNDING(false),
-    EMPLOYEE_WALLET(false);
+    EMPLOYEE_WALLET(false),
+    /** Money reserved by an authorization until it is captured or voided. */
+    EMPLOYEE_HOLD(false),
+    MERCHANT_SETTLEMENT(false);
 
     private final boolean mayGoNegative;
 

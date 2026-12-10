@@ -66,6 +66,21 @@ public class LedgerService {
                 new Posting(wallet, amountMinor)));
     }
 
+    /** Moves an amount between two owners' accounts, opening the accounts if needed. */
+    @Transactional
+    public PostResult tryTransfer(String reference, String kind, AccountType fromType, UUID fromOwner,
+                                  AccountType toType, UUID toOwner, long amountMinor) {
+        requirePositive(amountMinor);
+        UUID from = repository.openAccount(fromType, fromOwner);
+        UUID to = repository.openAccount(toType, toOwner);
+        return tryPost(reference, kind, List.of(new Posting(from, -amountMinor), new Posting(to, amountMinor)));
+    }
+
+    @Transactional
+    public UUID accountId(AccountType type, UUID ownerId) {
+        return repository.openAccount(type, ownerId);
+    }
+
     /**
      * Posts a balanced transaction. If the reference was already posted, nothing changes and the
      * existing transaction is returned with {@code applied = false}.

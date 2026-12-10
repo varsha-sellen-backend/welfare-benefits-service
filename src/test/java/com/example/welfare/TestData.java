@@ -3,6 +3,10 @@ package com.example.welfare;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.example.welfare.allocation.AllocationBatchRequest;
+import com.example.welfare.allocation.AllocationBatchService;
+import com.example.welfare.allocation.AllocationLine;
+import com.example.welfare.allocation.BenefitCategory;
 import com.example.welfare.employee.EnrolmentService;
 import com.example.welfare.employer.EmployerService;
 import com.example.welfare.employer.EmployerVerificationJob;
@@ -17,13 +21,24 @@ public class TestData {
     private final EmployerVerificationJob verification;
     private final LedgerService ledger;
     private final EnrolmentService enrolment;
+    private final AllocationBatchService batches;
 
     public TestData(EmployerService employers, EmployerVerificationJob verification, LedgerService ledger,
-                    EnrolmentService enrolment) {
+                    EnrolmentService enrolment, AllocationBatchService batches) {
         this.employers = employers;
         this.verification = verification;
         this.ledger = ledger;
         this.enrolment = enrolment;
+        this.batches = batches;
+    }
+
+    /** An enrolled employee whose wallet received {@code amountMinor} through a real allocation batch. */
+    public UUID employeeWithWallet(long amountMinor) {
+        UUID employer = fundedEmployer(amountMinor);
+        UUID employee = employeeOf(employer);
+        batches.submit(new AllocationBatchRequest("seed-" + UUID.randomUUID(), employer,
+                java.util.List.of(new AllocationLine(employee, BenefitCategory.WELLNESS, amountMinor))));
+        return employee;
     }
 
     /** A registered employer that has not been verified yet. */

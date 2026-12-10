@@ -32,6 +32,13 @@ class EmployeeRepository {
                 .optional();
     }
 
+    boolean exists(UUID employeeId) {
+        return jdbc.sql("select exists (select 1 from employees where id = :id)")
+                .param("id", employeeId)
+                .query(Boolean.class)
+                .single();
+    }
+
     boolean isEnrolled(UUID employerId, UUID employeeId) {
         return jdbc.sql("select exists (select 1 from employees where id = :id and employer_id = :employer)")
                 .param("id", employeeId)
