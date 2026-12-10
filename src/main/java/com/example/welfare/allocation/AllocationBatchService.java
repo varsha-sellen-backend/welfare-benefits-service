@@ -3,7 +3,7 @@ package com.example.welfare.allocation;
 import java.util.List;
 
 import com.example.welfare.common.NotFoundException;
-import com.example.welfare.rules.BenefitRuleService;
+import com.example.welfare.rollout.RolloutService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -22,21 +22,21 @@ public class AllocationBatchService {
     private final AllocationBatchRepository repository;
     private final AllocationBatchProcessor processor;
     private final TransactionTemplate transactions;
-    private final BenefitRuleService rules;
+    private final RolloutService rollouts;
 
     public AllocationBatchService(AllocationBatchRepository repository, AllocationBatchProcessor processor,
-                                  TransactionTemplate transactions, BenefitRuleService rules) {
+                                  TransactionTemplate transactions, RolloutService rollouts) {
         this.repository = repository;
         this.processor = processor;
         this.transactions = transactions;
-        this.rules = rules;
+        this.rollouts = rollouts;
     }
 
     public BatchSummary submit(AllocationBatchRequest request) {
         transactions.executeWithoutResult(status -> {
-            // The rule version is fixed when the batch is stored, so a resumed batch is judged by the same rule.
-            int ruleVersion = rules.liveRule().version();
-            if (!repository.insertBatch(request, ruleVersion)) {
+            // The rule plan (live or rollout candidate, plus any shadow candidate) is fixed when the batch is
+            // stored, so a resumed batch is judged by the same rules even if the rollout changed meanwhile.
+            if (!repository.insertBatch(request, rollouts.planFor(request.employerId()))) {
                 var existing = repository.findBatch(request.batchId()).orElseThrow();
                 if (!existing.contentHash().equals(request.contentHash())) {
                     throw new BatchConflictException(request.batchId());

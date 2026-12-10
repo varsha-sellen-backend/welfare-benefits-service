@@ -5,6 +5,7 @@ import java.time.Year;
 
 import com.example.welfare.ledger.LedgerService;
 import com.example.welfare.ledger.PostResult;
+import com.example.welfare.rollout.RolloutService;
 import com.example.welfare.rules.BenefitRule;
 import com.example.welfare.rules.BenefitRuleService;
 import com.example.welfare.rules.Decision;
@@ -19,14 +20,16 @@ class AllocationLineHandler {
     private final AllocationBatchRepository repository;
     private final BenefitUsageRepository usage;
     private final BenefitRuleService rules;
+    private final RolloutService rollouts;
     private final Clock clock;
 
     AllocationLineHandler(LedgerService ledger, AllocationBatchRepository repository, BenefitUsageRepository usage,
-                          BenefitRuleService rules, Clock clock) {
+                          BenefitRuleService rules, RolloutService rollouts, Clock clock) {
         this.ledger = ledger;
         this.repository = repository;
         this.usage = usage;
         this.rules = rules;
+        this.rollouts = rollouts;
         this.clock = clock;
     }
 
@@ -40,6 +43,12 @@ class AllocationLineHandler {
         BenefitRule rule = rules.rule(line.ruleVersion());
         Usage current = usage.lockAndRead(line.employeeId(), year, line.category());
         Decision decision = rule.evaluate(current, line.category(), line.amountMinor());
+        if (line.shadowVersion() != null) {
+            // Shadow: evaluate the candidate on the same inputs and record the comparison; never apply it.
+            Decision candidate = rules.rule(line.shadowVersion()).evaluate(current, line.category(), line.amountMinor());
+            rollouts.recordShadow(line.shadowRolloutId(), line.batchId(), line.lineNo(), line.employerId(),
+                    line.employeeId(), line.category(), line.amountMinor(), decision, candidate);
+        }
         if (!decision.allowed()) {
             reject(line, decision.reasonCode());
             return;

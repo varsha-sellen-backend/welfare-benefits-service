@@ -1,6 +1,7 @@
 package com.example.welfare.common;
 
 import com.example.welfare.allocation.BatchConflictException;
+import com.example.welfare.rollout.RolloutConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,6 +15,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BatchConflictException.class)
     ProblemDetail conflict(BatchConflictException e) {
         return problem(HttpStatus.CONFLICT, "Batch conflict", e.getMessage());
+    }
+
+    @ExceptionHandler(RolloutConflictException.class)
+    ProblemDetail rolloutConflict(RolloutConflictException e) {
+        return problem(HttpStatus.CONFLICT, "Rollout conflict", e.getMessage());
     }
 
     @ExceptionHandler(NotFoundException.class)

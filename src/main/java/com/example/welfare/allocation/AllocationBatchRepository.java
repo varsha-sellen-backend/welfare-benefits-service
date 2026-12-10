@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.example.welfare.rollout.RulePlan;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -15,8 +16,9 @@ class AllocationBatchRepository {
     record BatchRow(String batchId, UUID employerId, String contentHash, BatchStatus status) {
     }
 
-    record PendingLine(String batchId, UUID employerId, int ruleVersion, int lineNo, UUID employeeId,
-                       BenefitCategory category, long amountMinor) {
+    record PendingLine(String batchId, UUID employerId, int ruleVersion, Integer shadowRolloutId,
+                       Integer shadowVersion, int lineNo, UUID employeeId, BenefitCategory category,
+                       long amountMinor) {
     }
 
     private final JdbcClient jdbc;
@@ -26,17 +28,20 @@ class AllocationBatchRepository {
     }
 
     /** Returns false if a batch with this id already exists. */
-    boolean insertBatch(AllocationBatchRequest request, int ruleVersion) {
+    boolean insertBatch(AllocationBatchRequest request, RulePlan plan) {
         int inserted = jdbc.sql("""
                         insert into allocation_batches
-                            (batch_id, employer_id, content_hash, status, total_lines, rule_version)
-                        values (:id, :employer, :hash, 'PROCESSING', :total, :rule)
+                            (batch_id, employer_id, content_hash, status, total_lines, rule_version,
+                             shadow_rollout_id, shadow_version)
+                        values (:id, :employer, :hash, 'PROCESSING', :total, :rule, :shadowRollout, :shadowVersion)
                         on conflict (batch_id) do nothing""")
                 .param("id", request.batchId())
                 .param("employer", request.employerId())
                 .param("hash", request.contentHash())
                 .param("total", request.lines().size())
-                .param("rule", ruleVersion)
+                .param("rule", plan.ruleVersion())
+                .param("shadowRollout", plan.shadowRolloutId())
+                .param("shadowVersion", plan.shadowVersion())
                 .update();
         if (inserted == 0) {
             return false;
@@ -67,7 +72,7 @@ class AllocationBatchRepository {
     /** Locks the next pending lines so two workers never process the same line at the same time. */
     List<PendingLine> lockPendingLines(String batchId, int limit) {
         return jdbc.sql("""
-                        select l.batch_id, b.employer_id, b.rule_version, l.line_no, l.employee_id, l.category, l.amount_minor
+                        select l.batch_id, b.employer_id, b.rule_version, b.shadow_rollout_id, b.shadow_version, l.line_no, l.employee_id, l.category, l.amount_minor
                         from allocation_lines l join allocation_batches b on b.batch_id = l.batch_id
                         where l.batch_id = :batch and l.status = 'PENDING'
                         order by l.line_no
@@ -120,7 +125,8 @@ class AllocationBatchRepository {
 
     private static PendingLine pendingLine(ResultSet rs, int n) throws SQLException {
         return new PendingLine(rs.getString("batch_id"), rs.getObject("employer_id", UUID.class),
-                rs.getInt("rule_version"), rs.getInt("line_no"),
+                rs.getInt("rule_version"), (Integer) rs.getObject("shadow_rollout_id"),
+                (Integer) rs.getObject("shadow_version"), rs.getInt("line_no"),
                 rs.getObject("employee_id", UUID.class), BenefitCategory.valueOf(rs.getString("category")),
                 rs.getLong("amount_minor"));
     }
