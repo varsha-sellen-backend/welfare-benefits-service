@@ -15,8 +15,8 @@ class AllocationBatchRepository {
     record BatchRow(String batchId, UUID employerId, String contentHash, BatchStatus status) {
     }
 
-    record PendingLine(String batchId, UUID employerId, int lineNo, UUID employeeId, BenefitCategory category,
-                       long amountMinor) {
+    record PendingLine(String batchId, UUID employerId, int ruleVersion, int lineNo, UUID employeeId,
+                       BenefitCategory category, long amountMinor) {
     }
 
     private final JdbcClient jdbc;
@@ -26,15 +26,17 @@ class AllocationBatchRepository {
     }
 
     /** Returns false if a batch with this id already exists. */
-    boolean insertBatch(AllocationBatchRequest request) {
+    boolean insertBatch(AllocationBatchRequest request, int ruleVersion) {
         int inserted = jdbc.sql("""
-                        insert into allocation_batches (batch_id, employer_id, content_hash, status, total_lines)
-                        values (:id, :employer, :hash, 'PROCESSING', :total)
+                        insert into allocation_batches
+                            (batch_id, employer_id, content_hash, status, total_lines, rule_version)
+                        values (:id, :employer, :hash, 'PROCESSING', :total, :rule)
                         on conflict (batch_id) do nothing""")
                 .param("id", request.batchId())
                 .param("employer", request.employerId())
                 .param("hash", request.contentHash())
                 .param("total", request.lines().size())
+                .param("rule", ruleVersion)
                 .update();
         if (inserted == 0) {
             return false;
@@ -65,7 +67,7 @@ class AllocationBatchRepository {
     /** Locks the next pending lines so two workers never process the same line at the same time. */
     List<PendingLine> lockPendingLines(String batchId, int limit) {
         return jdbc.sql("""
-                        select l.batch_id, b.employer_id, l.line_no, l.employee_id, l.category, l.amount_minor
+                        select l.batch_id, b.employer_id, b.rule_version, l.line_no, l.employee_id, l.category, l.amount_minor
                         from allocation_lines l join allocation_batches b on b.batch_id = l.batch_id
                         where l.batch_id = :batch and l.status = 'PENDING'
                         order by l.line_no
@@ -117,7 +119,8 @@ class AllocationBatchRepository {
     }
 
     private static PendingLine pendingLine(ResultSet rs, int n) throws SQLException {
-        return new PendingLine(rs.getString("batch_id"), rs.getObject("employer_id", UUID.class), rs.getInt("line_no"),
+        return new PendingLine(rs.getString("batch_id"), rs.getObject("employer_id", UUID.class),
+                rs.getInt("rule_version"), rs.getInt("line_no"),
                 rs.getObject("employee_id", UUID.class), BenefitCategory.valueOf(rs.getString("category")),
                 rs.getLong("amount_minor"));
     }
