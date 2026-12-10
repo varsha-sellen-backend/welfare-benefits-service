@@ -38,6 +38,9 @@ class AllocationBatchResumeTest {
     @Autowired
     TestData testData;
 
+    @Autowired
+    org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
     @Test
     void batchInterruptedHalfwayResumesToTheSameFinalResultAsAnUninterruptedRun() {
         List<Long> amounts = List.of(10_00L, 20_00L, 30_00L, 40_00L, 50_00L, 60_00L, 70_00L,
@@ -60,6 +63,9 @@ class AllocationBatchResumeTest {
         // chunk 1 (5 lines) committed, chunk 2 rolled back as a whole
         assertThat(batches.summary(interrupted.request().batchId()).applied()).isEqualTo(5);
         assertThat(batches.summary(interrupted.request().batchId()).status()).isEqualTo(BatchStatus.PROCESSING);
+        // the outbox row commits with its line, so the rolled-back chunk left no events behind
+        assertThat(jdbc.sql("select count(*) from outbox_events where payload->>'batchId' = :b")
+                .param("b", interrupted.request().batchId()).query(Long.class).single()).isEqualTo(5);
 
         BatchSummary resumed = batches.submit(interrupted.request());
 

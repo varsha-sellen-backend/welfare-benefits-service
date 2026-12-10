@@ -1,6 +1,7 @@
 package com.example.welfare.spending;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.example.welfare.common.NotFoundException;
@@ -10,6 +11,7 @@ import com.example.welfare.ledger.AccountType;
 import com.example.welfare.ledger.LedgerService;
 import com.example.welfare.ledger.PostResult;
 import com.example.welfare.ledger.Posting;
+import com.example.welfare.outbox.OutboxWriter;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
@@ -31,13 +33,15 @@ public class SpendService {
     private final LedgerService ledger;
     private final EnrolmentService enrolment;
     private final OptimisticRetry retry;
+    private final OutboxWriter outbox;
 
     public SpendService(SpendRepository repository, LedgerService ledger, EnrolmentService enrolment,
-                        OptimisticRetry retry) {
+                        OptimisticRetry retry, OutboxWriter outbox) {
         this.repository = repository;
         this.ledger = ledger;
         this.enrolment = enrolment;
         this.retry = retry;
+        this.outbox = outbox;
     }
 
     public Spend authorize(UUID employeeId, UUID merchantId, long amountMinor, String idempotencyKey) {
@@ -87,6 +91,12 @@ public class SpendService {
                     : List.of(new Posting(hold, -spend.authorizedMinor()), new Posting(merchant, amountMinor),
                             new Posting(wallet, released));
             requireApplied(ledger.tryPost(reference(spendId, "capture"), "SPEND_CAPTURE", postings));
+            outbox.append(OutboxWriter.BENEFIT_SPENT, spend.employeeId().toString(), Map.of(
+                    "spendId", spendId,
+                    "employeeId", spend.employeeId(),
+                    "merchantId", spend.merchantId(),
+                    "amountMinor", amountMinor,
+                    "currency", "EUR"));
             return get(spendId);
         });
     }

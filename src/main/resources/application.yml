@@ -12,6 +12,12 @@ spring:
       enabled: false          # jobs are launched per allocation batch, never at startup
     jdbc:
       initialize-schema: always
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
   mvc:
     problemdetails:
       enabled: true

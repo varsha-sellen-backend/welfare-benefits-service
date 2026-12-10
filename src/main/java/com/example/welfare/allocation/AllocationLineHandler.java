@@ -2,10 +2,12 @@ package com.example.welfare.allocation;
 
 import java.time.Clock;
 import java.time.Year;
+import java.util.Map;
 
 import com.example.welfare.employee.EnrolmentService;
 import com.example.welfare.ledger.LedgerService;
 import com.example.welfare.ledger.PostResult;
+import com.example.welfare.outbox.OutboxWriter;
 import com.example.welfare.rollout.RolloutService;
 import com.example.welfare.rules.BenefitRule;
 import com.example.welfare.rules.BenefitRuleService;
@@ -23,17 +25,19 @@ class AllocationLineHandler {
     private final BenefitRuleService rules;
     private final RolloutService rollouts;
     private final EnrolmentService enrolment;
+    private final OutboxWriter outbox;
     private final Clock clock;
 
     AllocationLineHandler(LedgerService ledger, AllocationBatchRepository repository, BenefitUsageRepository usage,
                           BenefitRuleService rules, RolloutService rollouts, EnrolmentService enrolment,
-                          Clock clock) {
+                          OutboxWriter outbox, Clock clock) {
         this.ledger = ledger;
         this.repository = repository;
         this.usage = usage;
         this.rules = rules;
         this.rollouts = rollouts;
         this.enrolment = enrolment;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -68,6 +72,15 @@ class AllocationLineHandler {
             case APPLIED -> {
                 usage.add(line.employeeId(), year, line.category(), line.amountMinor());
                 repository.markLine(line.batchId(), line.lineNo(), LineStatus.APPLIED, null);
+                outbox.append(OutboxWriter.BENEFIT_ALLOCATED, line.employeeId().toString(), Map.of(
+                        "batchId", line.batchId(),
+                        "lineNo", line.lineNo(),
+                        "employerId", line.employerId(),
+                        "employeeId", line.employeeId(),
+                        "category", line.category().name(),
+                        "amountMinor", line.amountMinor(),
+                        "currency", "EUR",
+                        "ruleVersion", line.ruleVersion()));
             }
             case ALREADY_APPLIED -> repository.markLine(line.batchId(), line.lineNo(), LineStatus.APPLIED, null);
             case INSUFFICIENT_FUNDS -> reject(line, ReasonCode.INSUFFICIENT_FUNDS);
