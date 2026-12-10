@@ -19,3 +19,10 @@ Stack: Java 21, Spring Boot 3, Spring Batch, PostgreSQL, Kafka, Flyway, Testcont
 
 ## Out of scope
 Real payments, real tax rules, UI, anything that handles real money.
+
+## Review pass (criteria 11 to 14)
+
+11. Baseline: run the 50,000 allocation batch and record the measured time and the number of database queries per chunk. List every nested loop, every per-row query and every duplicated block of code. Change nothing yet.
+12. Replace nested loops and per-row lookups with a map: load the employees, wallets and category caps for each chunk in one query, keep them in a HashMap keyed by id, and look up in constant time. Add a test that fails if the number of queries per chunk grows with the chunk size.
+13. Remove duplication: the validation shared by allocation and spending lives in one component. Existing tests stay green and no behaviour changes.
+14. Write docs/adr/004-lookup-structures.md and a short "Review notes" section in the README with the before and after numbers, using only figures from real runs. Say what each change was and why.
