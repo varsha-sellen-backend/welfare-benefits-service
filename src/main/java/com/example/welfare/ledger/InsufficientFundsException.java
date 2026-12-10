@@ -6,8 +6,8 @@ public class InsufficientFundsException extends RuntimeException {
 
     private final UUID accountId;
 
-    public InsufficientFundsException(UUID accountId, long balance, long change) {
-        super("Account %s has %d minor units, cannot apply %d".formatted(accountId, balance, change));
+    public InsufficientFundsException(UUID accountId, long balance) {
+        super("Account %s has %d minor units, not enough for this transaction".formatted(accountId, balance));
         this.accountId = accountId;
     }
 

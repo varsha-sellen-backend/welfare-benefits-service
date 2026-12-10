@@ -1,5 +1,6 @@
 package com.example.welfare.ledger;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -44,13 +45,23 @@ public class LedgerService {
                 new Posting(funding, amountMinor)));
     }
 
-    /** Debit the employer funding account and credit the employee wallet. */
+    /** Debit the employer funding account and credit the employee wallet. Throws if funding is short. */
     @Transactional
     public LedgerTransaction allocate(UUID employerId, UUID employeeId, long amountMinor, String reference) {
+        PostResult result = tryAllocate(employerId, employeeId, amountMinor, reference);
+        return toTransaction(result, reference);
+    }
+
+    /**
+     * Same as {@link #allocate} but reports insufficient funds as a result instead of an exception, so a
+     * caller can reject one line and keep its surrounding database transaction usable.
+     */
+    @Transactional
+    public PostResult tryAllocate(UUID employerId, UUID employeeId, long amountMinor, String reference) {
         requirePositive(amountMinor);
         UUID funding = repository.openAccount(AccountType.EMPLOYER_FUNDING, employerId);
         UUID wallet = repository.openAccount(AccountType.EMPLOYEE_WALLET, employeeId);
-        return post(reference, "ALLOCATION", List.of(
+        return tryPost(reference, "ALLOCATION", List.of(
                 new Posting(funding, -amountMinor),
                 new Posting(wallet, amountMinor)));
     }
@@ -61,23 +72,38 @@ public class LedgerService {
      */
     @Transactional
     public LedgerTransaction post(String reference, String kind, List<Posting> postings) {
+        return toTransaction(tryPost(reference, kind, postings), reference);
+    }
+
+    /**
+     * Posts a balanced transaction, or reports why it could not. All accounts are checked before any
+     * balance changes, so a rejected transaction leaves no partial updates behind.
+     */
+    @Transactional
+    public PostResult tryPost(String reference, String kind, List<Posting> postings) {
         long sum = postings.stream().mapToLong(Posting::amountMinor).sum();
         if (sum != 0) {
             throw new UnbalancedTransactionException(sum);
         }
         Optional<UUID> existing = repository.findTransaction(reference);
         if (existing.isPresent()) {
-            return new LedgerTransaction(existing.get(), reference, false);
+            return PostResult.alreadyApplied(existing.get());
         }
 
-        // Apply in a stable order so concurrent transactions touch accounts in the same sequence.
+        // Stable order so concurrent transactions touch accounts in the same sequence.
         List<Posting> ordered = postings.stream().sorted(Comparator.comparing(Posting::accountId)).toList();
+        List<LedgerRepository.AccountRow> accounts = new ArrayList<>();
         for (Posting posting : ordered) {
             var account = repository.load(posting.accountId());
             long newBalance = Math.addExact(account.balanceMinor(), posting.amountMinor());
             if (newBalance < 0 && !account.type().mayGoNegative()) {
-                throw new InsufficientFundsException(account.id(), account.balanceMinor(), posting.amountMinor());
+                return PostResult.insufficientFunds(account.id());
             }
+            accounts.add(account);
+        }
+        for (int i = 0; i < ordered.size(); i++) {
+            var account = accounts.get(i);
+            long newBalance = account.balanceMinor() + ordered.get(i).amountMinor();
             if (!repository.updateBalance(account.id(), account.version(), newBalance)) {
                 throw new OptimisticLockingFailureException("Account " + account.id() + " changed concurrently");
             }
@@ -88,7 +114,18 @@ public class LedgerService {
         for (Posting posting : ordered) {
             repository.insertPosting(transactionId, posting);
         }
-        return new LedgerTransaction(transactionId, reference, true);
+        return PostResult.applied(transactionId);
+    }
+
+    private LedgerTransaction toTransaction(PostResult result, String reference) {
+        return switch (result.status()) {
+            case APPLIED -> new LedgerTransaction(result.transactionId(), reference, true);
+            case ALREADY_APPLIED -> new LedgerTransaction(result.transactionId(), reference, false);
+            case INSUFFICIENT_FUNDS -> {
+                long balance = repository.load(result.rejectedAccountId()).balanceMinor();
+                throw new InsufficientFundsException(result.rejectedAccountId(), balance);
+            }
+        };
     }
 
     @Transactional(readOnly = true)
